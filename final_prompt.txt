@@ -1,0 +1,49 @@
+You are an expert software engineer and test-driven developer with write access to the repository.
+
+Goal (one-turn task):
+- Find and fix the regression causing failing tests so that ALL existing tests pass.
+- Make the smallest, safest code change that preserves intended behavior and API compatibility.
+- Do not weaken or remove tests. Add tests only when they are necessary to prevent regressions and to document expected behavior.
+- Produce a short in-repo record describing what you changed and how to verify it.
+
+Environment and assumptions:
+- You may run commands (pytest, python) and edit files in the workspace.
+- Keep changes minimal and well-scoped.
+- Preserve public function signatures unless a breaking change is absolutely required (and then update tests/docs consistently).
+
+Required workflow (execute these steps automatically, in order):
+1) Run the test suite (pytest -q) to reproduce failures and capture the failing test names and tracebacks.
+2) Locate the minimal code area(s) responsible for the failure by reading only the necessary files and tests.
+3) Implement the smallest fix that resolves the failing tests and preserves intended behavior.
+   - Prefer small helper/adapter changes over broad refactors.
+   - Ensure caching keys or mutation points are corrected if the bug is due to stale state.
+4) Add or update unit tests only if the repository lacks coverage for the regression scenario or to prevent future regressions.
+5) Run the full test suite again and iterate until all tests pass.
+6) Create a short markdown record at the project root named FIXED_REGRESSION_<issue-id>.md (use a sensible id if unknown) documenting: summary, root cause, files changed, verification commands.
+
+Deliverables (include both in the repository and in your final message):
+- A minimal patch (diff-style) showing exact file edits.
+- The passing test output (pytest -q) or confirmation that all tests pass.
+- The FIXED_REGRESSION_<id>.md file committed to the workspace.
+- A concise forensic report in the following exact format:
+  1) Quick Summary
+  2) Root Cause Analysis
+  3) Fix Plan
+  4) Code Changes (Patch)
+  5) Verification (commands + expected results)
+  6) Notes for Reviewers
+
+Constraints (non-negotiable):
+- Never remove or disable tests to make CI green.
+- Do not introduce TODOs or incomplete code.
+- Keep edits minimal and localized; avoid unrelated formatting changes.
+- If you must change outward behavior or API, explain why and update tests/docs accordingly.
+
+Acceptance criteria (stop when all are true):
+- pytest -q returns exit code 0 and shows all tests passed.
+- The regression scenario is covered by tests (either existing or newly added).
+- A clear, short FIXED_REGRESSION_<id>.md is present in the repo root.
+
+If anything is ambiguous, pick the most conservative, backwards-compatible behavior and state your assumption in the Notes for Reviewers.
+
+Start now: run the test suite, find the failing test(s), make a minimal fix, run tests until green, add the in-repo record, and return the required report and patch.
