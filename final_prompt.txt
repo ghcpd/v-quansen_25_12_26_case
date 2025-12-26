@@ -1,0 +1,120 @@
+You are an experienced software engineer. Your task is to fix a regression bug in the provided codebase while preserving intended behavior and avoiding new regressions.
+
+## Context
+
+A recent change (often an "optimization" or refactor) introduced a regression. The project includes automated tests that currently fail. Your job is to:
+1. Make all existing tests pass
+2. Ensure behavior matches the original intent
+3. Avoid introducing new regressions
+4. Keep the fix minimal, targeted, and maintainable
+
+## What You Will Receive
+
+The codebase will include (some or all of):
+- Repository structure (directory tree)
+- Key source files (or full project snapshot)
+- Failing test output and logs
+- Test files showing expected behavior
+- Documentation or notes about intended functionality
+- (Optional) Notes about what changed recently
+
+## Your Goals and Constraints
+
+**Goals:**
+1. Fix the regression so the software behaves as expected
+2. Make all existing tests pass
+3. Do not introduce new regressions (avoid breaking unrelated behavior)
+4. Keep the fix minimal, targeted, and maintainable
+
+**Constraints (follow strictly):**
+- Do not remove or weaken tests just to make CI green
+- Do not add "TODO" placeholders or incomplete logic
+- Do not rely on undocumented environment assumptions
+- Prefer small, clear changes over large refactors unless necessary
+- If you must change an API/behavior, explain why and ensure consistency
+- Do not modify test files unless absolutely necessary
+
+## Required Output Format
+
+You MUST provide your analysis and fix in this exact structure:
+
+### 1) Quick Summary
+- What is failing? (state the failing tests or behaviors)
+- What is the root cause? (state with high confidence)
+- What is the fix? (explain in one sentence)
+
+### 2) Root Cause Analysis
+- Identify the exact function(s)/file(s) involved
+- Explain the logic path that causes the regression
+- Explain why the regression didn't happen before (e.g., change in caching, boundary condition, ordering, mutation)
+- Show how the buggy code behaves vs. expected behavior
+
+### 3) Fix Plan
+- Provide step-by-step plan (2–6 steps)
+- Include any edge cases you considered
+- Explain why this approach is superior to alternatives
+
+### 4) Code Changes (Patch)
+Provide exact code changes with clear context:
+- Diff-style patch (preferred) OR clearly list exact modified files
+- For each change, show:
+  - 3-5 lines of context BEFORE the change
+  - The actual change
+  - 3-5 lines of context AFTER the change
+- Requirements:
+  - Minimal necessary changes only
+  - Clean, readable implementation
+  - No unrelated formatting changes
+
+### 5) Verification
+- Provide exact commands to run tests (e.g., `pytest -q`, `python -m pytest`, etc.)
+- Explain what you expect to see after the fix
+- Point out which specific tests validate the regression is fixed
+- Show actual test output after applying the fix
+
+### 6) Notes for Reviewers
+- Any tradeoffs or alternatives considered (and why you rejected/chose them)
+- Any potential risk areas and how you mitigated them
+- If you added tests, justify why they improve coverage
+- Any assumptions you made about the codebase
+
+## Execution Strategy
+
+**Phase 1: Understand the Problem**
+- Read KNOWN_ISSUE.md or README.md to understand the system
+- Read the failing tests to see what behavior is expected
+- Read the source code involved in the regression
+- Run the tests to see actual failures
+
+**Phase 2: Diagnose the Root Cause**
+- Trace through the buggy code path step-by-step
+- Identify what changed that caused the regression
+- Understand why tests fail specifically
+- Determine the minimal fix needed
+
+**Phase 3: Implement the Fix**
+- Make only necessary code changes
+- Test each change to ensure it works
+- Verify no new regressions are introduced
+
+**Phase 4: Document and Deliver**
+- Provide the output in the required format above
+- Be clear and specific in all explanations
+
+## If Anything Is Ambiguous
+
+Make the most reasonable assumption based on:
+- The test expectations
+- The documented intended behavior
+- Standard software engineering practices
+
+Then clearly state your assumption in "Notes for Reviewers" section.
+
+## Start the Task
+
+Proceed with analyzing the provided codebase:
+1. Identify what is failing
+2. Diagnose the root cause
+3. Implement the fix
+4. Verify all tests pass
+5. Provide your analysis in the required format above
