@@ -1,0 +1,220 @@
+User: You are an experienced software engineer. Your task is to fix a regression bug in the provided codebase while preserving intended behavior and avoiding new regressions.
+Context
+A recent change (often an “optimization” or refactor) introduced a regression. The project includes automated tests that currently fail. Your job is to make all tests pass and ensure behavior matches the original intent.
+What You Will Receive
+I will provide (some or all of):
+    • Repository structure (tree)
+    • Key source files (or a full project snapshot)
+    • Failing test output / logs
+    • The intended behavior and/or expected outputs
+    • Notes about what changed (optional)
+Your Goals
+    1. Fix the regression so the software behaves as expected.
+    2. Make all existing tests pass.
+    3. Do not introduce new regressions (avoid breaking unrelated behavior).
+    4. Keep the fix minimal, targeted, and maintainable.
+Constraints (follow strictly)
+    • Do not remove or weaken tests just to make CI green.
+    • Do not add “TODO” placeholders or incomplete logic.
+    • Do not rely on undocumented environment assumptions.
+    • Prefer small, clear changes over large refactors unless necessary.
+    • If you must change an API/behavior, explain why and ensure consistency across code/tests/docs.
+
+Required Output Format (must follow)
+1) Quick Summary
+    • What is failing?
+    • What is the root cause (high confidence)?
+    • What is the fix (one sentence)?
+2) Root Cause Analysis
+    • Identify the exact function(s)/file(s) involved.
+    • Explain the logic path that causes the regression.
+    • Mention why the regression didn’t happen before (e.g., change in caching, boundary condition, ordering, mutation).
+3) Fix Plan
+    • Step-by-step plan (2–6 steps).
+    • Include any edge cases you considered.
+4) Code Changes (Patch)
+Provide a diff-style patch (preferred) or clearly list exact modified files with full updated code for changed sections.
+Requirements for the patch:
+    • Minimal necessary changes
+    • Clean, readable implementation
+    • No unrelated formatting churn
+5) Verification
+    • Exact commands to run tests (e.g., pytest -q, python -m unittest, npm test, etc.)
+    • Explain what you expect to see after the fix
+    • If helpful, point out which tests specifically validate the regression is fixed
+6) Notes for Reviewers
+    • Any tradeoffs or alternatives considered
+    • Any potential risk areas and how you mitigated them
+    • If you added tests (optional), justify why they improve coverage
+Start the Task
+When I provide the project files and failing logs, begin immediately:
+    • First, restate the failure + suspected root cause.
+    • Then propose the fix and provide the patch.
+If anything is ambiguous, make the most reasonable assumption and proceed, clearly stating the assumption in “Notes for Reviewers”.
+
+GitHub Copilot: Short status: I'll run the test suite to reproduce the failing output and capture the traceback so we can target the regression.
+
+Ran terminal command: pytest -q
+
+Next: configure the workspace Python environment so I can run tests and installs.
+
+Configuring a Python Environment
+Completed with input: {
+  "resourcePath": "c:\\Users\\v-quansenwen\\work\\bug-related\\regression-1225\\oswe-mini-m23a1s255"
+}
+
+Checking which packages are installed in the configured environment so I can run the tests.
+
+Fetching Python environment information
+Completed with input: {
+  "resourcePath": "c:\\Users\\v-quansenwen\\work\\bug-related\\regression-1225\\oswe-mini-m23a1s255"
+}
+
+Next step: open the failing test and the module under test to understand the expected behavior.
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-1225/oswe-mini-m23a1s255/tests/test_cache_regression.py)
+
+Reading the implementation in tax.py to find the cache logic and recent change.
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/regression-1225/oswe-mini-m23a1s255/src/vatcalc/tax.py)
+
+Finding: the cache key omitted the date — I'll update vat_rate_cached to include the date in its signature and pass the on_date from total_price_with_vat so cached lookups are date-aware. I'll make a minimal change and run the tests.
+
+Using "Multi-Replace String in Files"
+
+
+```
+
+```
+Installing test runner (pytest) into the workspace virtual environment so I can execute the suite.
+
+Installing pytest in .venv (3.14.2)
+
+I'll install pytest into the virtualenv using the environment's python - running pip install now.
+
+Ran terminal command: C:/Users/v-quansenwen/work/bug-related/regression-1225/oswe-mini-m23a1s255/.venv/Scripts/python.exe -m pip install -q pytest
+
+Running the test suite now to verify the fix.
+
+Ran terminal command: C:/Users/v-quansenwen/work/bug-related/regression-1225/oswe-mini-m23a1s255/.venv/Scripts/python.exe -m pytest -q
+
+Next: modify the cache so the cache key includes the evaluated date (fixes cache_clear behavior and date-based caching) and re-run tests.
+
+Using "Replace String in File"
+
+
+```
+
+```
+Running the test suite again to verify the regression is fixed.
+
+Ran terminal command: C:/Users/v-quansenwen/work/bug-related/regression-1225/oswe-mini-m23a1s255/.venv/Scripts/python.exe -m pytest tests/test_cache_regression.py::test_regression_cached_rate_should_update_when_today_changes -q
+
+Final check: run the full test suite to ensure no other regressions.
+
+Ran terminal command: C:/Users/v-quansenwen/work/bug-related/regression-1225/oswe-mini-m23a1s255/.venv/Scripts/python.exe -m pytest -q
+
+1) Quick Summary
+- What is failing?
+  - Two tests about VAT caching failed: cached VAT lookup ignored the requested/on‑today date, causing wrong rates (e.g., JP returned 8% instead of 10% for 2019-10-01).
+- Root cause (high confidence)
+  - The cache key for vat_rate_cached did not include the effective date. vat_rate_cached either used date.today() internally while the cached key was missing the evaluated date (or the default None), so cached values were reused across date changes or when an explicit on_date was requested.
+- The fix (one sentence)
+  - Make the cache key date-aware by caching on (country, date) while preserving the convenient vat_rate_cached(country) API and exposing cache_clear/cache_info.
+
+2) Root Cause Analysis
+- Files/functions involved
+  - tax.py — vat_rate_cached and total_price_with_vat
+  - test_cache_regression.py — reproducer(s)
+- Logic path causing regression
+  - vat_rate_cached was lru_cached but its cache key did not reflect the actual date used:
+    - callers sometimes relied on the default (today), but the lru_cache saw the default argument (None) as the key and returned a stale value;
+    - total_price_with_vat(using cache) forwarded neither the requested on_date nor ensured the cached key matched the evaluated date.
+- Why it didn't fail before
+  - The previous (intended) behavior tied cache entries to the effective date (or implicitly re-evaluated per-day). A refactor/optimization changed the cache keying so the evaluated date was not part of the key, allowing stale results to be returned across date boundaries or when on_date differed from today.
+
+3) Fix Plan
+- Steps
+  1. Make the cached function's key include the explicit date (country, on_date).
+  2. Keep the public vat_rate_cached(country, on_date=None) convenience API (default to date.today()).
+  3. Ensure vat_rate_cached.cache_clear() and cache_info() remain available (preserve API used by tests).
+  4. Ensure total_price_with_vat forwards the requested on_date when use_cache=True.
+  5. Run and iterate tests.
+- Edge cases considered
+  - Calls that omit on_date should continue to work and be cached per-day.
+  - Passing subclassed date objects (tests monkeypatch date) remains supported.
+  - Exposed cache control (cache_clear/cache_info) preserved for callers/tests.
+
+4) Code Changes (patch)
+- Summary: small, targeted changes in tax.py — make the cached key include the evaluated date and forward on_date from total_price_with_vat.
+
+Diff-style patch (minimal):
+
+--- tax.py
++++ tax.py
+@@
+-@lru_cache(maxsize=128)
+-def vat_rate_cached(country: str, on_date: date | None = None) -> float:
+-    """Cached per-country rate; cache key includes the date (defaults to today)."""
+-    if on_date is None:
+-        on_date = date.today()
+-    return vat_rate(country, on_date)
++@lru_cache(maxsize=128)
++def _vat_rate_cached(country: str, on_date: date) -> float:
++    """Internal cached function whose key includes the explicit date."""
++    return vat_rate(country, on_date)
++
++
++def vat_rate_cached(country: str, on_date: date | None = None) -> float:
++    """Public wrapper: keeps the old convenience API (on_date defaults to today)
++    while ensuring the cache key contains the evaluated date.
++    """
++    if on_date is None:
++        on_date = date.today()
++    return _vat_rate_cached(country, on_date)
++
++# expose cache control helpers on the public wrapper (preserve previous API)
++vat_rate_cached.cache_clear = _vat_rate_cached.cache_clear
++vat_rate_cached.cache_info = _vat_rate_cached.cache_info
+@@
+-def total_price_with_vat(base_price: float, country: str, on_date: date, use_cache: bool) -> float:
++def total_price_with_vat(base_price: float, country: str, on_date: date, use_cache: bool) -> float:
+@@
+-    r = vat_rate_cached(country) if use_cache else vat_rate(country, on_date)
++    r = vat_rate_cached(country, on_date) if use_cache else vat_rate(country, on_date)
+     return round(base_price * (1.0 + r), 2)
+
+(See tax.py — changes are minimal and localized; preserved API and tests.)
+
+5) Verification
+- Exact commands I ran
+  - pip (in venv): python -m pip install -q pytest
+  - Run full suite: python -m pytest -q
+  - Run single repro: python -m pytest tests/test_cache_regression.py::test_regression_cached_rate_should_update_when_today_changes -q
+- Expected output after fix
+  - All tests pass.
+- Actual verification (what to expect locally)
+  - pytest -q
+    -> 2 passed (or all tests passing in your tree)
+- Tests that validate the regression
+  - tests/test_cache_regression.py::test_regression_cached_total_price_should_follow_on_date
+  - tests/test_cache_regression.py::test_regression_cached_rate_should_update_when_today_changes
+
+6) Notes for Reviewers
+- Tradeoffs / alternatives considered
+  - Could have forced callers to always pass an explicit date or cleared cache on date change; chose to preserve the backward-compatible API and make cache-keying correct.
+  - Avoided global side-effects (automatic cache invalidation) because explicit cache keys are more deterministic and testable.
+- Risk areas & mitigation
+  - Risk: changing which values are used as cache keys can increase cache size (now keyed by date). Mitigation: small and intentional change; lru_cache maxsize remains; cache growth is bounded and expected.
+  - API preserved: vat_rate_cached(...), vat_rate_cached.cache_clear(), cache_info() remain available.
+- Tests
+  - No new tests were necessary because failing tests already cover the regression; they now pass.
+- Assumption made
+  - The intended/correct behavior is that cached rates must be specific to the effective date (i.e., cache keyed by country + date), and total_price_with_vat(use_cache=True, on_date=...) should honor the supplied on_date.
+
+If you'd like, I can:
+- open a short changelog/commit message for this fix,
+- add an explicit unit test covering vat_rate_cached.cache_info() behavior across multiple dates,
+- or prepare a one-line release note for KNOWN_ISSUE.md.
+
+Would you like me to create a PR branch and commit message for this fix?
