@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Dict, List
+from typing import Dict, List, Optional
 from datetime import date as _date
 
 # Allow tests to monkeypatch this module-level date reference
@@ -46,15 +46,24 @@ def vat_rate(country: str, on_date: date) -> float:
 
 
 @lru_cache(maxsize=128)
-def vat_rate_cached(country: str) -> float:
-    """Cached per-country rate based on today's date."""
-    today = date.today()
-    return vat_rate(country, today)
+def _vat_rate_cache_key(country: str, on_date: date) -> float:
+    """Internal cached lookup keyed by (country, on_date)."""
+    return vat_rate(country, on_date)
+
+
+def vat_rate_cached(country: str, on_date: Optional[date] = None) -> float:
+    """Cached per-country rate for a specific date (defaults to today)."""
+    d = date.today() if on_date is None else on_date
+    return _vat_rate_cache_key(country, d)
+
+# Expose cache control methods for tests and callers (mirrors functools.lru_cache API)
+vat_rate_cached.cache_clear = _vat_rate_cache_key.cache_clear
+vat_rate_cached.cache_info = _vat_rate_cache_key.cache_info
 
 
 def total_price_with_vat(base_price: float, country: str, on_date: date, use_cache: bool) -> float:
     """
     Business function: compute VAT-inclusive price.
     """
-    r = vat_rate_cached(country) if use_cache else vat_rate(country, on_date)
+    r = vat_rate_cached(country, on_date) if use_cache else vat_rate(country, on_date)
     return round(base_price * (1.0 + r), 2)
