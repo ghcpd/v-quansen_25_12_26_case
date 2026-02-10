@@ -46,15 +46,27 @@ def vat_rate(country: str, on_date: date) -> float:
 
 
 @lru_cache(maxsize=128)
-def vat_rate_cached(country: str) -> float:
-    """Cached per-country rate based on today's date."""
-    today = date.today()
-    return vat_rate(country, today)
+def _vat_rate_cached(country: str, on_date: date) -> float:
+    """Internal cached function whose key includes the explicit date."""
+    return vat_rate(country, on_date)
+
+
+def vat_rate_cached(country: str, on_date: date | None = None) -> float:
+    """Public wrapper: keeps the old convenience API (on_date defaults to today)
+    while ensuring the cache key contains the evaluated date.
+    """
+    if on_date is None:
+        on_date = date.today()
+    return _vat_rate_cached(country, on_date)
+
+# expose cache control helpers on the public wrapper (preserve previous API)
+vat_rate_cached.cache_clear = _vat_rate_cached.cache_clear
+vat_rate_cached.cache_info = _vat_rate_cached.cache_info
 
 
 def total_price_with_vat(base_price: float, country: str, on_date: date, use_cache: bool) -> float:
     """
     Business function: compute VAT-inclusive price.
     """
-    r = vat_rate_cached(country) if use_cache else vat_rate(country, on_date)
+    r = vat_rate_cached(country, on_date) if use_cache else vat_rate(country, on_date)
     return round(base_price * (1.0 + r), 2)
